@@ -534,7 +534,7 @@ window.PPTM = window.PPTM || {};
       els.push(F(text(M, 6.62, CW, 0.26, [P(s.source, { size: 9.5, color: ct.muted })], { valign: 'middle' }), 'source'));
     }
     if (s.motion && s.motion.on) {
-      els.push(motionEl(RIGHT - 0.72, 4.98, 0.62, 0.62, ctx, coverTone(t, ctx.deck).bg, motionStyle(ctx, 'sparkle')));
+      els.push(motionEl(RIGHT - 0.95, 4.85, 0.85, 0.85, ctx, coverTone(t, ctx.deck).bg, motionStyle(ctx, 'pulse')));
     }
   };
 
@@ -1283,9 +1283,10 @@ window.PPTM = window.PPTM || {};
         var tEl = null;
         els.forEach(function (e3) { if (e3.t === 'text' && e3.field === 'title' && !e3.hidden) tEl = e3; });
         if (isCover) {
-          /* 표지·엔딩은 장식이 없는 왼쪽 위 빈 배경에 작게 */
-          sz = 0.55;
-          spot = { x: SW - 5.9, y: 0.92, bg: bgBase };
+          /* 표지·엔딩은 장식이 없는 빈 배경에 또렷한 펄스로 */
+          mst = 'pulse';
+          sz = 0.92;
+          spot = { x: SW - 5.95, y: 0.82, bg: bgBase };
         } else if (tEl) {
           var tw2 = Math.min(tEl.w, textWidthIn(tEl.paras));
           var sx = tEl.x + tw2 + 0.26;
