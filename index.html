@@ -30,6 +30,13 @@
 
     <section class="card">
       <h2><span class="num">1</span> 내용 붙여넣기</h2>
+      <div class="loadbar" id="loadBar">
+        <span class="loadlab">바로 불러오기</span>
+        <button type="button" class="loadbtn blue" id="btnLoadSample" data-preset="clinical">파란톤 기본 (8장)<small>DTPI 임상 케이스</small></button>
+        <button type="button" class="loadbtn rose" id="btnLoadDrpi15" data-preset="drpi15">핑크톤 요약 (15장)<small>사진 적은 요약본</small></button>
+        <button type="button" class="loadbtn rose solid" id="btnLoadDrpi" data-preset="drpi18">핑크톤 원본유지 (18장)<small>사진 52컷 · 원문 그대로</small></button>
+      </div>
+      <p class="hint">세 가지 모두 바로 열려 미리보기·수정·발표 모드·PPTX/PDF 저장이 됩니다.</p>
       <p class="hint">줄글이든 마크다운이든 그대로 붙여넣으세요. <code>#</code> 표지, <code>##</code> 슬라이드, <code>-</code> 목록, <code>|</code> 표, <code>&gt;</code> 결론 배너로 읽습니다.</p>
       <textarea id="rawInput" spellcheck="false" placeholder="예)
 # 발표 제목 | 부제
@@ -111,10 +118,10 @@
       </div>
       <div class="stage-tools">
         <span class="status" id="statusMsg"></span>
-        <button class="btn ghost small" id="btnUndo" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button>
-        <button class="btn ghost small" id="btnRedo" title="다시 실행 (Ctrl+Y)">↷ 다시</button>
+        <button class="btn ghost small" id="btnUndo" title="되돌리기 (Ctrl+Z)">↶<span class="btxt"> 되돌리기</span></button>
+        <button class="btn ghost small" id="btnRedo" title="다시 실행 (Ctrl+Y)">↷<span class="btxt"> 다시</span></button>
         <button class="btn primary small" id="btnAddSlideTop">＋ 슬라이드 추가</button>
-        <button class="btn ghost small" id="btnReorder">순서 편집</button>
+        <button class="btn ghost small" id="btnReorder"><span class="btxt">순서 편집</span><span class="btxt-mini">순서</span></button>
       </div>
     </div>
 
@@ -174,6 +181,7 @@
       <div class="eb-group">
         <button type="button" class="eb" data-selact="editText" id="ebEdit">글자 편집</button>
         <button type="button" class="eb" data-selact="replacePhoto" id="ebPhoto">사진 바꾸기</button>
+        <button type="button" class="eb" data-selact="saveOrig" id="ebSaveOrig" title="선택한 사진을 원본 해상도 그대로 저장 (사진 위 오른쪽 버튼으로도 저장됩니다)">⤓ 원본 저장</button>
         <button type="button" class="eb" data-selact="photoEdit" id="ebEditPhoto">사진 편집</button>
         <button type="button" class="eb" data-selact="copy">복사</button>
         <button type="button" class="eb" data-selact="paste">붙여넣기</button>
@@ -292,6 +300,8 @@
 <script src="js/layout.js"></script>
 <script src="js/web.js"></script>
 <script src="js/pptx.js"></script>
+<script src="js/drpi_deck.js"></script>
+<script src="js/drpi15_deck.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -55,10 +55,12 @@ window.PPTM = window.PPTM || {};
     box.style.justifyContent = opt.valign === 'middle' ? 'center' : 'flex-start';
     box.style.alignItems = 'stretch';
     box.style.overflow = 'hidden';
+    if (opt.nowrap) { box.style.whiteSpace = 'nowrap'; box.style.overflow = 'visible'; }
     paras.forEach(function (p) {
       var row = document.createElement('div');
       row.style.display = 'flex';
       row.style.alignItems = 'flex-start';
+      if (opt.nowrap) row.style.whiteSpace = 'nowrap';
       row.style.textAlign = p.align || opt.align || 'left';
       row.style.justifyContent = (p.align || opt.align) === 'center' ? 'center' : (p.align || opt.align) === 'right' ? 'flex-end' : 'flex-start';
       if (p.spaceBefore) row.style.marginTop = (p.spaceBefore / 72 * PX) + 'px';
@@ -153,6 +155,7 @@ window.PPTM = window.PPTM || {};
         abs(el, node);
         if (el.editable) { node.dataset.editable = '1'; node.style.cursor = 'text'; }
       } else if (el.t === 'image') {
+        if (opt.thumb && el.gif) return;
         node = document.createElement('div');
         abs(el, node);
         node.style.overflow = 'hidden';

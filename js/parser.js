@@ -22,6 +22,7 @@ window.PPTM = window.PPTM || {};
       overlays: [],
       title: '',
       subtitle: '',
+      subhead: '',
       bullets: [],
       items: [],
       table: null,
@@ -46,7 +47,7 @@ window.PPTM = window.PPTM || {};
   }
   PPTM.newSlide = newSlide;
 
-  var STATIC = { cover: 1, thanks: 1, agenda: 1, bullets: 1, cards: 1, steps: 1, table: 1, quote: 1, compare: 1, stats: 1, timeline: 1, photocards: 1, flowdiag: 1, paper: 1 };
+  var STATIC = { cover: 1, thanks: 1, agenda: 1, bullets: 1, cards: 1, steps: 1, table: 1, quote: 1, compare: 1, stats: 1, timeline: 1, photocards: 1, flowdiag: 1, paper: 1, photogrid: 1, drpi: 1 };
 
   function splitItem(line) {
     /* "제목 | 내용 [태그, 태그]" 형태를 나눈다 */
@@ -387,6 +388,12 @@ window.PPTM = window.PPTM || {};
       deck.slides.unshift(cover);
     }
     if (!deck.title) deck.title = deck.slides[0].title || '발표 자료';
+    /* 기본 GIF 포커스 — 만든 직후부터 슬라이드마다 움직임이 보이게 */
+    deck.slides.forEach(function (s) {
+      s.motion = s.motion || { on: true, style: 'auto' };
+      s.motion.on = true;
+      if (!s.motion.style) s.motion.style = 'auto';
+    });
     return deck;
   };
 

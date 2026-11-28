@@ -107,6 +107,21 @@ window.PPTM = window.PPTM || {};
     return { lines: lines, size: size };
   }
 
+  /* 문단이 실제로 차지하는 가로 길이(인치) — 제목 오른쪽 빈자리 계산용 */
+  function textWidthIn(paras) {
+    var out = 0;
+    (paras || []).forEach(function (p) {
+      var size = p.size || 12, em = 0;
+      (p.runs || []).forEach(function (r) {
+        size = Math.max(size, r.size || 12);
+        for (var ch of String(r.text || '')) em += charEm(ch);
+      });
+      out = Math.max(out, em * size / 72);
+    });
+    return out;
+  }
+  PPTM.textWidthIn = textWidthIn;
+
   function measure(paras, w, h, gapFactor) {
     var total = 0;
     for (var i = 0; i < paras.length; i++) {
@@ -1104,6 +1119,85 @@ window.PPTM = window.PPTM || {};
     }
   };
 
+  /* 사진 2·3·4장 폼 — 제목 + 소제목 + 더 작은 제목 + 사진 슬롯 */
+  L.photogrid = function (ctx, els) {
+    var t = ctx.theme, s = ctx.slide;
+    topBar(ctx, els);
+    var bottom = bottomBar(ctx, els);
+    var headTop = SUB_Y + SUB_H + 0.02;
+    if (s.subhead) {
+      var hp = [P(s.subhead, { size: 12.5, bold: true, color: t.muted, spacing: 1.2 })];
+      hp = autofit(hp, CW, 0.28);
+      els.push(F(text(M, headTop, CW, 0.30, hp, { valign: 'middle' }), 'subhead'));
+      headTop += 0.40;
+    }
+    var n = (s.photos || []).length;
+    if (!n) n = Math.max(2, Math.min(4, parseInt(s.photoCount, 10) || 2));
+    n = Math.max(2, Math.min(4, n));
+    var gap = 0.22;
+    var areaTop = Math.max(CONTENT_TOP, headTop);
+    var areaH = Math.max(1.2, bottom - areaTop);
+    var cols = n === 4 ? 2 : n;
+    var rows = n === 4 ? 2 : 1;
+    var cw = (CW - gap * (cols - 1)) / cols;
+    var ch = (areaH - gap * (rows - 1)) / rows;
+    for (var i = 0; i < n; i++) {
+      var r = Math.floor(i / cols), c = i % cols;
+      var x = M + c * (cw + gap);
+      var y = areaTop + r * (ch + gap);
+      els.push(photoEl(s, i, x, y, cw, ch, '사진 ' + (i + 1)));
+      anchor(ctx, 'photo' + (i + 1), x, y, cw, ch, { style: 'blink', photo: i });
+      var cap = s.photos && s.photos[i] && s.photos[i].caption;
+      if (cap) photoCaption(x, y + ch - 0.34, cw, cap, t, 'photo.' + i + '.caption').forEach(function (e) { els.push(e); });
+    }
+  };
+
+  /* DRPI 18장 — 원본 배치(절대좌표 spec)를 그대로 그린다.
+     spec 좌표는 960x540pt 기준을 72로 나눈 인치 값이다. */
+  L.drpi = function (ctx, els) {
+    var s = ctx.slide, t = ctx.theme;
+    var spec = s.spec || [];
+    if (!spec.length) { return L.bullets(ctx, els); }
+    spec.forEach(function (sp, si) {
+      if (sp.t === 'rect') {
+        var fill = sp.fill ? { color: sp.fill } : null;
+        var opt = null;
+        if (sp.line) opt = { line: sp.line, lw: sp.lw || 0.75 };
+        els.push(rect(sp.x, sp.y, Math.max(0.01, sp.w), Math.max(0.01, sp.h), fill, opt));
+      } else if (sp.t === 'text') {
+        var runs = sp.runs.map(function (r) {
+          return { text: r[0], size: r[1], bold: !!r[2], color: r[3] || t.text, w: r[2] ? 800 : 0 };
+        });
+        var align = sp.align === 'c' ? 'center' : (sp.align === 'r' ? 'right' : 'left');
+        var p = { runs: runs, align: align, lineSpacing: 1.0, spaceBefore: 0, spaceAfter: 0 };
+        var el = text(sp.x, sp.y, sp.w, Math.max(sp.h, 0.12), [p], { align: align, valign: 'top' });
+        el.nowrap = true;
+        F(el, 'spec.' + si + '.text');
+        els.push(el);
+      } else if (sp.t === 'img') {
+        var ph = (s.photos || [])[sp.idx] || {};
+        var src = ph.dataUrl || ph.src || '';
+        var im;
+        if (src) {
+          im = image(sp.x, sp.y, sp.w, sp.h, src, s.photoFit || 'cover', 0);
+          if (ph.blink) im.blink = true;
+          im.name = '사진 ' + (sp.idx + 1);
+        } else {
+          im = placeholder(sp.x, sp.y, sp.w, sp.h, '사진 ' + (sp.idx + 1), 0);
+          im.name = '사진 ' + (sp.idx + 1);
+        }
+        im.photoIdx = sp.idx;
+        els.push(im);
+        anchor(ctx, 'photo' + (sp.idx + 1), sp.x, sp.y, sp.w, sp.h, { style: 'blink', photo: sp.idx });
+      } else if (sp.t === 'gif') {
+        var g = image(sp.x, sp.y, sp.w, sp.h, sp.src, 'cover', 0);
+        g.gif = true;
+        g.name = '포인트 GIF';
+        els.push(g);
+      }
+    });
+  };
+
   /* ── 자유 요소 (사용자가 직접 추가한 사진·GIF·영상·연한 박스·도형·글자) ── */
   function freeEl(f, theme, deck) {
     var o = null;
@@ -1170,6 +1264,31 @@ window.PPTM = window.PPTM || {};
     els[0].bg = true;
     els[0].lock = true;
     fn(ctx, els);
+
+    /* GIF 포커스가 어느 슬라이드에서든 눈에 띄게 — 배너 빛스침만 있고
+       눈에 띄는 포커스가 없으면 제목 오른쪽에 반짝임을 붙인다. */
+    if (slide.motion && slide.motion.on && slide.kind !== 'drpi') {
+      var strong = false;
+      for (var mi = 0; mi < els.length; mi++) {
+        var e2 = els[mi];
+        if (e2.t !== 'motion') continue;
+        if (e2.w > 6 && e2.h < 1.2) continue;      /* 배너 전체 빛스침은 약하다 */
+        if (e2.w * e2.h >= 0.30) { strong = true; break; }
+      }
+      if (!strong) {
+        var mst = (slide.motion.style && slide.motion.style !== 'auto') ? slide.motion.style : 'sparkle';
+        var sz = 0.80, spot = null;
+        var tEl = null;
+        els.forEach(function (e3) { if (e3.t === 'text' && e3.field === 'title' && !e3.hidden) tEl = e3; });
+        if (tEl) {
+          var tw2 = Math.min(tEl.w, textWidthIn(tEl.paras));
+          var sx = tEl.x + tw2 + 0.26;
+          if (sx + sz <= RIGHT - 0.04) spot = { x: sx, y: tEl.y + tEl.h / 2 - sz / 2, bg: theme.bg };
+        }
+        if (!spot) spot = { x: RIGHT - 2.62, y: FOOTER_Y + 0.02, bg: theme.footer };
+        els.push(motionEl(spot.x, spot.y, sz, sz, ctx, spot.bg, mst));
+      }
+    }
     /* 자유 요소 — 레이아웃 위에 얹힌다 */
     (slide.free || []).forEach(function (f) {
       var el = freeEl(f, theme, deck);
@@ -1330,6 +1449,7 @@ window.PPTM = window.PPTM || {};
       });
     })();
     var bg = (slide.kind === 'cover' || slide.kind === 'thanks') ? coverTone(theme, deck).bg : theme.bg;
+    if (slide.bgColor) bg = slide.bgColor;
     return { bg: bg, elements: els, ctx: ctx, anchors: ctx.anchors };
   };
 
@@ -1348,7 +1468,9 @@ window.PPTM = window.PPTM || {};
     { id: 'timeline', name: '사진 2장 + 타임라인' },
     { id: 'photocards', name: '사진 카드 2열 (연한 박스)' },
     { id: 'flowdiag', name: '사진 + 순차 이동 다이어그램' },
-    { id: 'paper', name: '사이드 목차 + 학회 본문' }
+    { id: 'paper', name: '사이드 목차 + 학회 본문' },
+    { id: 'photogrid', name: '사진 2·3·4장 (제목·소제목)' },
+    { id: 'drpi', name: 'DRPI 원본 배치 (18장)' }
   ];
 
   PPTM.PHOTO_POS = [

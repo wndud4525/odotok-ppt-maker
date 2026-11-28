@@ -52,6 +52,64 @@
     return String(s || '오도독_발표자료').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '_').slice(0, 60) || '오도독_발표자료';
   }
 
+  /* ── 사진 원본 그대로 저장 (원본 해상도 · 파일명 유지) ── */
+  function origNameOf(el) {
+    var s = currentSlide();
+    var p = (el && el.photoIdx !== undefined) ? (s.photos || [])[el.photoIdx] : null;
+    var src = (el && el.src) || (p && (p.dataUrl || p.src)) || '';
+    var name = (p && p.name) || '';
+    if (!name && src && !/^data:/.test(src)) name = src.split('?')[0].split('/').pop();
+    if (!name) {
+      var ext = 'jpg';
+      var m = /^data:image\/([a-z0-9.+-]+)/i.exec(src);
+      if (m) ext = m[1] === 'jpeg' ? 'jpg' : m[1].replace('svg+xml', 'svg');
+      name = '사진_' + ((el && el.photoIdx !== undefined ? el.photoIdx : 0) + 1) + '.' + ext;
+    }
+    return name;
+  }
+
+  function saveSrc(src, name) {
+    if (!src) return;
+    if (!/^data:/.test(src)) {
+      var a = document.createElement('a');
+      a.href = src; a.download = name || ''; a.rel = 'noopener';
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 2000);
+      return;
+    }
+    var fallback = function () {
+      var a3 = document.createElement('a'); a3.href = src; a3.download = name || '사진.jpg';
+      document.body.appendChild(a3); a3.click();
+      setTimeout(function () { if (a3.parentNode) a3.parentNode.removeChild(a3); }, 2000);
+    };
+    try {
+      fetch(src).then(function (r) { return r.blob(); }).then(function (b) {
+        var u = URL.createObjectURL(b);
+        var a2 = document.createElement('a');
+        a2.href = u; a2.download = name || '사진.jpg';
+        document.body.appendChild(a2); a2.click();
+        setTimeout(function () { URL.revokeObjectURL(u); if (a2.parentNode) a2.parentNode.removeChild(a2); }, 4000);
+      }).catch(fallback);
+    } catch (e) { fallback(); }
+  }
+
+  function saveSelectionOriginals() {
+    var els = selEls();
+    var targets = els.filter(function (e) { return !!e.src; });
+    if (!targets.length) {
+      targets = els.map(function (e) {
+        if (e.photoIdx === undefined) return null;
+        var p = (currentSlide().photos || [])[e.photoIdx];
+        return p ? { src: p.dataUrl || p.src, photoIdx: e.photoIdx } : null;
+      }).filter(Boolean);
+    }
+    if (!targets.length) { setStatus('먼저 사진을 클릭해 선택하세요', true); return; }
+    targets.forEach(function (e, i) {
+      setTimeout(function () { saveSrc(e.src, origNameOf(e)); }, i * 280);
+    });
+    setStatus('원본 사진 ' + targets.length + '장을 저장합니다 · 사진 위에서 오른쪽 버튼을 눌러도 [이미지를 다른 이름으로 저장]이 됩니다');
+  }
+
   /* ── 이미지 읽기 (아이폰 사진 → 축소된 data URL) ── */
   function readImage(file) {
     return new Promise(function (resolve, reject) {
@@ -592,6 +650,9 @@
     { id: 'timeline', name: '사진 2 + 타임라인', desc: '사진 2 + 세로 타임라인 + 상태바' },
     { id: 'photocards', name: '사진 카드 2열', desc: '연한 박스에 사진 · 굵은 제목 · 설명' },
     { id: 'flowdiag', name: '사진 + 순차 이동', desc: '사진 2 + 이동 다이어그램 + 단계' },
+    { id: 'photos2', name: '사진 2장 폼', desc: '제목 · 소제목 · 더 작은 제목 + 사진 2장' },
+    { id: 'photos3', name: '사진 3장 폼', desc: '제목 · 소제목 · 더 작은 제목 + 사진 3장' },
+    { id: 'photos4', name: '사진 4장 폼', desc: '제목 · 소제목 · 더 작은 제목 + 2×2 사진 4장' },
     { id: 'table', name: '비교표', desc: '표 + 결론 배너' },
     { id: 'paper', name: '사이드 목차 + 학회 본문', desc: '왼쪽 목차 1~5 + 넓은 본문 + 참고문헌' },
     { id: 'blank', name: '빈 슬라이드', desc: '제목 + 본문부터 시작' },
@@ -668,6 +729,20 @@
         '3. Joyce Black. AORN News. 2020.'
       ];
       s.source = '※ 문헌은 예시입니다 · 실제 인용으로 바꿔 주세요';
+    } else if (id === 'photos2' || id === 'photos3' || id === 'photos4') {
+      var pn = parseInt(id.slice(-1), 10) || 2;
+      s.kind = 'photogrid'; s.autoKind = false;
+      s.title = '사진으로 보는 ' + pn + '장면';
+      s.subtitle = '소제목 — 이 슬라이드에서 보여 줄 한 줄';
+      s.subhead = '더 작은 제목 · 사진 ' + pn + '장';
+      s.photos = [];
+      for (var pi = 0; pi < pn; pi++) {
+        var dp = defaultPhoto(pi % 4);
+        dp.caption = '';
+        s.photos.push(dp);
+      }
+      s.photoFit = 'cover';
+      s.motion = { on: false, style: 'auto' };
     } else if (id === 'thanks') {
       s.kind = 'thanks'; s.title = '감사합니다'; s.subtitle = '질문은 편하게 받겠습니다';
       s.presenter = '이름 · 소속'; s.date = '';
@@ -1035,6 +1110,8 @@
     if (ug) ug.disabled = !(els.length && cgroupOf(els[0]));
     var photo = $('ebPhoto');
     if (photo) photo.disabled = !(els.length === 1 && (els[0].photoIdx !== undefined || (els[0].free && /image|gif/.test(els[0].t))));
+    var saveOrig = $('ebSaveOrig');
+    if (saveOrig) saveOrig.disabled = !els.some(function (e) { return !!e.src || e.photoIdx !== undefined; });
     var fx = texts.length === 1 ? (textFxFor(texts[0].id, false) || {}) : {};
     ['b', 'i', 'u', 'hl'].forEach(function (k) {
       var b = bar.querySelector('[data-fmt="' + k + '"]');
@@ -1374,6 +1451,11 @@
       var fp = path.split('.'); var f = freeById(fp[1]);
       return f ? (f.text || '') : '';
     }
+    if (path.indexOf('spec.') === 0) {
+      var sp0 = path.split('.');
+      var it0 = (s.spec || [])[parseInt(sp0[1], 10)];
+      return it0 && it0.runs ? it0.runs.map(function (r) { return r[0]; }).join('') : '';
+    }
     return s[path] || '';
   }
 
@@ -1416,6 +1498,13 @@
     } else if (path.indexOf('free.') === 0) {
       var fp = path.split('.'); var f = freeById(fp[1]);
       if (f) f.text = val;
+    } else if (path.indexOf('spec.') === 0) {
+      var sp = path.split('.');
+      var it = (s.spec || [])[parseInt(sp[1], 10)];
+      if (it && it.runs && it.runs.length) {
+        var fr = it.runs[0];
+        it.runs = [[val, fr[1], !!fr[2], fr[3]]];
+      }
     } else {
       s[path] = val;
       if (path === 'title' && state.index === 0) state.deck.title = val;
@@ -2121,6 +2210,7 @@
     else if (act === 'ungroup') ungroupSelection();
     else if (act === 'editText') { var el = selEls()[0]; if (el) startInline(el); }
     else if (act === 'replacePhoto') replaceSelectedPhoto();
+    else if (act === 'saveOrig') saveSelectionOriginals();
     else if (act === 'photoEdit') openPhotoEditor();
     else if (act === 'delEl') deleteSelection();
   }
@@ -2128,6 +2218,7 @@
   function renderEditor() {
     var s = currentSlide();
     var host = $('editor');
+    if (s.kind === 'drpi') { host.innerHTML = drpiEditorHtml(s); return; }
     var opts = PPTM.LAYOUTS.map(function (l) {
       var sel = (l.id === 'auto' && s.autoKind) || (l.id === s.kind && !s.autoKind) ? ' selected' : '';
       return '<option value="' + l.id + '"' + sel + '>' + l.name + '</option>';
@@ -2140,7 +2231,11 @@
     }).join('');
 
     var photos = (s.photos || []).map(function (p, i) {
-      return '<div class="photo-thumb"><img src="' + p.dataUrl + '" alt=""><button type="button" data-act="delPhoto" data-idx="' + i + '" aria-label="사진 삭제">✕</button></div>';
+      var psrc = p.dataUrl || p.src || '';
+      return '<div class="photo-thumb"><img src="' + psrc + '" alt="">' +
+        '<button type="button" data-act="delPhoto" data-idx="' + i + '" aria-label="사진 삭제">✕</button>' +
+        (psrc ? '<button type="button" class="saveone" data-act="savePhoto" data-idx="' + i + '" title="원본 그대로 저장">⤓</button>' : '') +
+        '</div>';
     }).join('');
 
     var html = '';
@@ -2172,7 +2267,14 @@
       '</div>';
 
     html += '<div class="frow"><label>제목<input data-field="title" value="' + esc(s.title) + '"></label></div>';
-    html += '<div class="frow"><label>부제 / 핵심 문장<input data-field="subtitle" value="' + esc(String(s.subtitle).replace(/\n/g, ' · ')) + '"></label></div>';
+    html += '<div class="frow"><label>부제 / 핵심 문장<input data-field="subtitle" value="' + esc(String(s.subtitle || '').replace(/\n/g, ' · ')) + '"></label></div>';
+
+    if (s.kind === 'photogrid') {
+      html += '<div class="frow"><label>더 작은 제목<input data-field="subhead" value="' + esc(s.subhead || '') + '" placeholder="예: 사진 2장 · 좌우 비교"></label></div>';
+    }
+    if (s.kind === 'drpi') {
+      html += '<p class="hint">DRPI 원본 배치 슬라이드입니다. 미리보기에서 <b>글자를 더블클릭</b>하면 그 자리에서 고치고, <b>사진을 클릭</b>하면 위 툴바에서 [사진 바꾸기]·[⤓ 원본 저장]을 쓸 수 있습니다.</p>';
+    }
 
     if (s.kind === 'cover' || s.kind === 'thanks') {
       html += '<div class="frow c2">' +
@@ -2267,6 +2369,9 @@
       '<label>캡션 (첫 사진)<input data-field="caption" value="' + esc((s.photos[0] && s.photos[0].caption) || '') + '" placeholder="예: DTPI (Coccyx)"></label>' +
       '</div>' +
       ((s.photos.length > 1) ? '<div class="frow"><label>캡션 (둘째 사진)<input data-field="caption2" value="' + esc((s.photos[1] && s.photos[1].caption) || '') + '"></label></div>' : '') +
+      ((s.kind === 'photogrid') ? (s.photos || []).map(function (p, i) {
+        return '<div class="frow"><label>사진 ' + (i + 1) + ' 캡션<input data-field="pcaption' + i + '" value="' + esc(p.caption || '') + '"></label></div>';
+      }).join('') : '') +
       '</div>';
 
     var anchorBtns = Object.keys(state.anchors || {}).filter(function (k) { return !/cardbox/.test(k); }).map(function (k) {
@@ -2374,6 +2479,35 @@
     html += '</details>';
 
     host.innerHTML = html;
+  }
+
+  /* DRPI 원본 배치 슬라이드용 간단한 편집 패널 */
+  function drpiEditorHtml(s) {
+    var html = '<div class="sec-title"><span>슬라이드 ' + (state.index + 1) + ' 편집 · ' + esc(s.title || 'DRPI') + '</span>' +
+      '<span style="display:flex;gap:5px">' +
+      '<button class="mini" data-act="up">▲ 위로</button>' +
+      '<button class="mini" data-act="down">▼ 아래로</button>' +
+      '<button class="mini" data-act="dup">복제</button>' +
+      '<button class="mini" data-act="del">삭제</button>' +
+      '</span></div>';
+    html += '<p class="hint">원문 배치 그대로입니다. 미리보기에서 <b>글자를 더블클릭</b>하면 그 자리에서 고치고, <b>사진을 클릭</b>한 뒤 위 툴바의 [사진 바꾸기]·[⤓ 원본 저장]을 쓰면 됩니다. 사진 위에서 <b>오른쪽 버튼</b>을 누르면 [이미지를 다른 이름으로 저장]이 그대로 뜹니다.</p>';
+    html += '<div class="frow"><label>목록 이름<input data-field="title" value="' + esc(s.title || '') + '"></label></div>';
+    var photos = (s.photos || []).map(function (p, i) {
+      var psrc = p.dataUrl || p.src || '';
+      return '<div class="photo-thumb"><img src="' + psrc + '" alt="">' +
+        '<button type="button" data-act="delPhoto" data-idx="' + i + '" aria-label="사진 삭제">✕</button>' +
+        (psrc ? '<button type="button" class="saveone" data-act="savePhoto" data-idx="' + i + '" title="원본 그대로 저장">⤓</button>' : '') +
+        '</div>';
+    }).join('');
+    html += '<div class="block"><h4>사진 ' + (s.photos || []).length + '장 · 원본 그대로</h4>' +
+      '<div class="photo-row">' + photos +
+      '<label class="upload">+ 사진 추가<input type="file" accept="image/*" id="photoInput" multiple></label></div>' +
+      '<div class="frow c2"><label>사진 맞춤<select data-field="photoFit">' +
+      '<option value="cover"' + (s.photoFit === 'cover' ? ' selected' : '') + '>채우기 (잘라서 꽉)</option>' +
+      '<option value="contain"' + (s.photoFit === 'contain' ? ' selected' : '') + '>맞추기 (전체 보이게)</option>' +
+      '</select></label><span></span></div>' +
+      '<p class="hint">사진을 클릭해 선택한 뒤 [사진 바꾸기]로 내 사진을 넣거나, 썸네일의 ⤓로 원본 파일을 저장합니다.</p></div>';
+    return html;
   }
 
   function esc(v) {
@@ -2490,6 +2624,11 @@
       if (s.photos[1]) s.photos[1].caption = v;
       renderPreview(); return;
     }
+    if (/^pcaption\d+$/.test(f)) {
+      var ci = parseInt(f.slice(8), 10);
+      if (s.photos[ci]) s.photos[ci].caption = v;
+      renderPreview(); return;
+    }
     if (f.indexOf('tableStyle.') === 0) {
       s.tableStyle = s.tableStyle || {};
       var tk = f.split('.')[1];
@@ -2540,6 +2679,57 @@
   }
 
   /* ── 이벤트 ───────────────────────────────── */
+  function loadSampleKey(key) {
+    var smp = PPTM.SAMPLES[key];
+    if (!smp) return;
+    $('rawInput').value = smp.text;
+    $('deckOrg').value = smp.org;
+    state.deck = PPTM.parse(smp.text, {
+      org: smp.org,
+      themeId: state.deck ? state.deck.themeId : 'medical',
+      accent: state.deck ? state.deck.accent : null,
+      fontScale: state.deck ? state.deck.fontScale : 1,
+      transition: state.deck ? state.deck.transition : null
+    });
+    state.index = 0;
+    state.sel = [];
+    renderAll();
+    setStatus(smp.label + ' 예시를 불러왔습니다');
+    if (window.innerWidth < 1080) scrollToPreview();
+  }
+
+  var PRESETS = {
+    clinical: { label: '파란톤 기본 (8장)', sample: 'clinical' },
+    drpi15: { label: '핑크톤 요약 (15장)', deckKey: 'DRPI15_DECK' },
+    drpi18: { label: '핑크톤 원본유지 (18장)', deckKey: 'DRPI_DECK' }
+  };
+
+  function loadPreset(key) {
+    var p = PRESETS[key];
+    if (!p) return;
+    if (p.sample) { loadSampleKey(p.sample); return; }
+    var src = PPTM[p.deckKey];
+    if (!src || !src.slides || !src.slides.length) {
+      setStatus(p.label + ' 자료를 찾지 못했습니다', true);
+      return;
+    }
+    markHistory();
+    var d = JSON.parse(JSON.stringify(src));
+    state.deck = d;
+    state.theme = PPTM.makeTheme(d);
+    state.index = 0;
+    state.sel = [];
+    state.built = null;
+    if ($('rawInput')) $('rawInput').value = '';
+    if ($('deckOrg')) $('deckOrg').value = d.org || '';
+    renderAll();
+    var photoN = d.slides.reduce(function (n, sl) { return n + (sl.photos || []).length; }, 0);
+    setStatus(p.label + ' 을 불러왔습니다 · ' + d.slides.length + '장 · 사진 ' + photoN + '컷');
+    if (window.innerWidth < 1080) scrollToPreview();
+  }
+
+  function loadDrpi() { loadPreset('drpi18'); }
+
   function bind() {
     $('btnParse').addEventListener('click', function () {
       var text = $('rawInput').value;
@@ -2563,18 +2753,12 @@
     $('sampleChips').addEventListener('click', function (e) {
       var btn = e.target.closest('button[data-sample]');
       if (!btn) return;
-      var key = btn.dataset.sample;
-      var s = PPTM.SAMPLES[key];
-      $('rawInput').value = s.text;
-      $('deckOrg').value = s.org;
-      state.deck = PPTM.parse(s.text, { org: s.org, themeId: state.deck ? state.deck.themeId : 'medical', accent: state.deck ? state.deck.accent : null, fontScale: state.deck ? state.deck.fontScale : 1, transition: state.deck ? state.deck.transition : null });
-      state.index = 0;
-      renderAll();
-      setStatus(s.label + ' 예시를 불러왔습니다');
-      if (window.innerWidth < 1080) {
-        scrollToPreview();
-      }
+      loadSampleKey(btn.dataset.sample);
     });
+
+    if ($('btnLoadDrpi')) $('btnLoadDrpi').addEventListener('click', function () { loadPreset('drpi18'); });
+    if ($('btnLoadDrpi15')) $('btnLoadDrpi15').addEventListener('click', function () { loadPreset('drpi15'); });
+    if ($('btnLoadSample')) $('btnLoadSample').addEventListener('click', function () { loadPreset('clinical'); });
 
     $('themeList').addEventListener('click', function (e) {
       var btn = e.target.closest('button[data-theme]');
@@ -2656,7 +2840,9 @@
     }
     $('btnReorder').addEventListener('click', function () {
       state.reorder = !state.reorder;
-      this.textContent = state.reorder ? '순서 편집 끝내기' : '순서 편집';
+      var full = this.querySelector('.btxt'), mini = this.querySelector('.btxt-mini');
+      if (full) full.textContent = state.reorder ? '순서 편집 끝내기' : '순서 편집';
+      if (mini) mini.textContent = state.reorder ? '끝내기' : '순서';
       renderList();
     });
 
@@ -2790,6 +2976,15 @@
       } else if (act === 'delPhoto') {
         s.photos.splice(parseInt(btn.dataset.idx, 10), 1);
         renderEditor(); renderPreview(); renderList();
+      } else if (act === 'savePhoto') {
+        var pi = parseInt(btn.dataset.idx, 10);
+        var pp0 = (s.photos || [])[pi];
+        if (pp0) {
+          var src0 = pp0.dataUrl || pp0.src;
+          var nm0 = pp0.name || origNameOf({ photoIdx: pi, src: src0 });
+          saveSrc(src0, nm0);
+          setStatus('원본 사진을 저장합니다 · ' + nm0);
+        }
       } else if (act === 'rowAdd') {
         if (!s.table) s.table = { headers: ['구분', '내용'], rows: [] };
         var cols = s.table.headers.length;
@@ -3029,6 +3224,8 @@
     var ctx = $('ctxMenu');
     if (ctx) {
       $('previewFrame').addEventListener('contextmenu', function (e) {
+        var imNode = e.target && e.target.tagName === 'IMG' ? e.target : (e.target.closest ? e.target.closest('img') : null);
+        if (imNode) { ctx.hidden = true; return; }   /* 사진 위에서는 브라우저 기본 메뉴(이미지를 다른 이름으로 저장) */
         e.preventDefault();
         var node = e.target.closest ? e.target.closest('[data-el]') : null;
         if (node) {
@@ -3202,12 +3399,14 @@
   }
 
   /* ── PDF 저장 (모든 슬라이드 16:9) ─────────── */
-  function buildSlideNode(s, i) {
+  function buildSlideNode(s, i, host) {
     var deck = state.deck, theme = state.theme;
     var built = PPTM.buildSlide(deck, s, i, deck.slides.length, theme);
     var frame = document.createElement('div');
     frame.className = 'pdf-slide';
     frame.style.cssText = 'position:relative;width:1280px;height:720px;overflow:hidden;background:' + built.bg + ';';
+    /* 문서에 붙인 뒤에 그려야 clientWidth=1280 로 잡혀 100% 크기로 캡처된다 */
+    if (host) { host.innerHTML = ''; host.appendChild(frame); }
     PPTM.mountSlide(frame, built, theme, { anim: 'none' });
     frame.style.height = '720px';
     return { frame: frame, built: built };
@@ -3222,10 +3421,8 @@
     deck.slides.forEach(function (s, i) {
       var pg = document.createElement('div');
       pg.className = 'print-page';
-      var made = buildSlideNode(s, i);
-      made.frame.style.transform = 'scale(1)';
-      pg.appendChild(made.frame);
       host.appendChild(pg);
+      buildSlideNode(s, i, pg);
     });
     document.body.appendChild(host);
     setStatus('인쇄 창에서 “PDF로 저장”을 고르세요');
@@ -3256,9 +3453,7 @@
         setStatus('PDF를 저장했습니다 · ' + deck.slides.length + '장');
         return;
       }
-      var made = buildSlideNode(deck.slides[i], i);
-      host.innerHTML = '';
-      host.appendChild(made.frame);
+      var made = buildSlideNode(deck.slides[i], i, host);
       setStatus('PDF를 만드는 중… (' + (i + 1) + '/' + deck.slides.length + ')');
       var go = function () {
         window.html2canvas(made.frame, {
@@ -3341,6 +3536,9 @@
       exportPptx: function () { return PPTM.exportPptx(state.deck, state.theme, safeName(state.deck.title) + '.pptx'); },
       exportPdf: exportPdf,
       addTemplate: addTemplate,
+      loadDrpi: loadDrpi,
+      loadPreset: loadPreset,
+      loadSample: loadSampleKey,
       setDeck: function (d) { state.deck = d; state.index = 0; state.sel = []; state.hist = []; state.future = []; renderAll(); },
       templateSlide: templateSlide,
       select: function (id) { selectEl(id, false); },
