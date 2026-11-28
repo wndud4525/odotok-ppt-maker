@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1B3668">
+<title>오도독 PPT — 내용 넣으면 PPT가 됩니다</title>
+<meta name="description" content="발표 내용을 붙여넣으면 슬라이드가 만들어지고, MS PowerPoint에서 그대로 수정할 수 있는 .pptx 파일로 내려받는 웹앱">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark"></span>
+    <span class="brand-name">오도독 PPT</span>
+    <span class="brand-sub">내용 → 편집 가능한 PPTX</span>
+  </div>
+  <div class="top-actions">
+    <button class="btn ghost" id="btnGuide">사용법</button>
+    <button class="btn ghost" id="btnShow" title="발표 모드 (P)">▶ 슬라이드쇼</button>
+    <button class="btn ghost" id="btnPdf" title="모든 슬라이드를 16:9 PDF로 저장">PDF 저장</button>
+    <button class="btn primary" id="btnDownload">PPTX 다운로드</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <aside class="side">
+
+    <section class="card">
+      <h2><span class="num">1</span> 내용 붙여넣기</h2>
+      <p class="hint">줄글이든 마크다운이든 그대로 붙여넣으세요. <code>#</code> 표지, <code>##</code> 슬라이드, <code>-</code> 목록, <code>|</code> 표, <code>&gt;</code> 결론 배너로 읽습니다.</p>
+      <textarea id="rawInput" spellcheck="false" placeholder="예)
+# 발표 제목 | 부제
+## 슬라이드 제목 | 핵심 문장
+- 첫 번째 내용
+- 두 번째 내용
+> 결론 배너 문장"></textarea>
+      <div class="chips" id="sampleChips"></div>
+      <div class="grid2">
+        <label>발표명<input id="deckTitle" placeholder="발표 제목"></label>
+        <label>기관 / 푸터<input id="deckOrg" placeholder="예: SEOUL NATIONAL UNIVERSITY HOSPITAL"></label>
+      </div>
+      <button class="btn wide primary" id="btnParse">슬라이드 만들기</button>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">2</span> 테마 · 폰트 · 색</h2>
+      <div class="themes" id="themeList"></div>
+      <label class="fld">폰트
+        <select id="fontSelect">
+          <option value="Pretendard">Pretendard (기본)</option>
+          <option value="Noto Sans KR">Noto Sans KR</option>
+          <option value="NanumGothic">나눔고딕</option>
+          <option value="NanumSquare">나눔스퀘어</option>
+          <option value="Malgun Gothic">맑은 고딕</option>
+          <option value="GowunBatang">고운바탕</option>
+          <option value="Apple SD Gothic Neo">애플 SD 고딕</option>
+        </select>
+      </label>
+      <div class="colorbox" id="colorBox"></div>
+      <button class="mini wide" id="btnColorReset" type="button">테마 기본 색으로</button>
+      <button class="mini wide" id="btnResetForm" type="button">저장된 폼 지우고 처음부터</button>
+      <p class="hint">색을 바꾸면 웹 미리보기·GIF·PPTX에 바로 반영됩니다. 폰트도 PPTX 텍스트에 그대로 지정됩니다.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">3</span> 글자 크기 · 전환</h2>
+      <div class="setrow">
+        <div class="sethead"><span>글자 크기</span><b id="fsLabel">100%</b></div>
+        <input type="range" id="fontScale" min="0.85" max="1.25" step="0.01" value="1" aria-label="글자 크기">
+        <div class="presets">
+          <button class="mini" type="button" data-fs="0.9">작게</button>
+          <button class="mini" type="button" data-fs="1">기본</button>
+          <button class="mini" type="button" data-fs="1.12">크게</button>
+        </div>
+      </div>
+      <div class="grid2">
+        <label>전환 효과<select id="transType">
+          <option value="fade">페이드</option>
+          <option value="push">부드러운 밀기</option>
+          <option value="zoom">줌</option>
+          <option value="wipe">닦기</option>
+          <option value="none">없음</option>
+        </select></label>
+        <label>전환 속도<select id="transSpeed">
+          <option value="slow">느리게</option>
+          <option value="med">보통</option>
+          <option value="fast">빠르게</option>
+        </select></label>
+      </div>
+      <button class="btn ghost wide" id="btnPlay">전환 미리보기</button>
+      <p class="hint">고른 전환은 PPTX 안에 <code>&lt;p:transition&gt;</code>으로 들어가 파워포인트 슬라이드쇼에서도 그대로 재생됩니다.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">4</span> 슬라이드 <span class="count" id="slideCount"></span></h2>
+      <div class="slidelist" id="slideList"></div>
+      <button class="btn primary wide" id="btnAddSlide">＋ 슬라이드 추가</button>
+      <div class="tplwrap"><span class="tpllabel">폼으로 바로 추가</span><div class="tpllist" id="tplList"></div></div>
+    </section>
+  </aside>
+
+  <section class="stage">
+    <div class="stage-head">
+      <div class="nav">
+        <button class="icon-btn" id="prevBtn" aria-label="이전 슬라이드">‹</button>
+        <span id="pageLabel">1 / 1</span>
+        <button class="icon-btn" id="nextBtn" aria-label="다음 슬라이드">›</button>
+      </div>
+      <div class="stage-tools">
+        <span class="status" id="statusMsg"></span>
+        <button class="btn ghost small" id="btnUndo" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button>
+        <button class="btn ghost small" id="btnRedo" title="다시 실행 (Ctrl+Y)">↷ 다시</button>
+        <button class="btn primary small" id="btnAddSlideTop">＋ 슬라이드 추가</button>
+        <button class="btn ghost small" id="btnReorder">순서 편집</button>
+      </div>
+    </div>
+
+    <div class="editbar" id="editBar">
+      <div class="eb-group" title="선택한 글자에 적용">
+        <button type="button" class="eb" data-fmt="b" aria-label="굵게"><b>B</b></button>
+        <button type="button" class="eb" data-fmt="i" aria-label="기울임"><i>I</i></button>
+        <button type="button" class="eb" data-fmt="u" aria-label="밑줄"><u>U</u></button>
+        <button type="button" class="eb" data-fmt="plus" aria-label="크게">A+</button>
+        <button type="button" class="eb" data-fmt="minus" aria-label="작게">A−</button>
+        <button type="button" class="eb eb-hl" data-fmt="hl" aria-label="하이라이트">형광</button>
+      </div>
+      <div class="eb-sep"></div>
+      <div class="eb-group" title="글씨 정렬">
+        <button type="button" class="eb" data-align="left" aria-label="왼쪽 정렬">⇤</button>
+        <button type="button" class="eb" data-align="center" aria-label="가운데 정렬">↔</button>
+        <button type="button" class="eb" data-align="right" aria-label="오른쪽 정렬">⇥</button>
+      </div>
+      <div class="eb-sep"></div>
+      <div class="eb-group" id="ebShape" title="선택한 도형·선 꾸미기">
+        <label class="eb-color">선<input type="color" id="shapeLine" value="#1B3668"><button type="button" class="eye" id="eyeLine" title="스포이드">💧</button></label>
+        <select id="shapeDash" aria-label="선 종류">
+          <option value="solid">실선</option>
+          <option value="dash">긴점선</option>
+          <option value="sysDot">점선</option>
+          <option value="none">선 없음</option>
+        </select>
+        <select id="shapeLw" aria-label="선 굵기">
+          <option value="1">1pt</option><option value="1.5">1.5pt</option><option value="2">2pt</option>
+          <option value="3">3pt</option><option value="4">4pt</option><option value="6">6pt</option><option value="8">8pt</option>
+        </select>
+        <label class="eb-color">채우기<input type="color" id="shapeFillColor" value="#F4F6F9"><button type="button" class="eye" id="eyeFill" title="스포이드">💧</button></label>
+        <select id="shapeFillMode" aria-label="채우기">
+          <option value="none">채우기 없음</option>
+          <option value="solid">단색 채우기</option>
+          <option value="soft">반투명 채우기</option>
+        </select>
+        <label class="eb-color">글자<input type="color" id="shapeText" value="#1B3668"><button type="button" class="eye" id="eyeText" title="스포이드">💧</button></label>
+        <button type="button" class="eb" data-selact="flipx" title="좌우 반전">↔</button>
+        <button type="button" class="eb" data-selact="flipy" title="상하 반전">↕</button>
+        <label class="eb-color">둥글림<input type="range" id="shapeRound" min="0" max="50" value="0" style="width:64px"></label>
+        <button type="button" class="eb" id="btnBlinkGif" title="이 도형을 깜빡이는 GIF로">깜빡 GIF</button>
+      </div>
+      <div class="eb-sep"></div>
+      <div class="eb-group" id="ebObject">
+        <button type="button" class="eb" data-selact="centerx">가로 가운데</button>
+        <button type="button" class="eb" data-selact="centery">세로 가운데</button>
+        <button type="button" class="eb on" data-selact="ratio" id="ebRatio">비율 유지</button>
+      </div>
+      <div class="eb-sep"></div>
+      <div class="eb-group" id="ebMulti">
+        <button type="button" class="eb" data-selact="mcenter">묶어 가운데</button>
+        <button type="button" class="eb" data-selact="distribute">좌우 간격 균등</button>
+        <button type="button" class="eb" data-selact="mtop">윗줄 맞추기</button>
+      </div>
+      <div class="eb-sep"></div>
+      <div class="eb-group">
+        <button type="button" class="eb" data-selact="editText" id="ebEdit">글자 편집</button>
+        <button type="button" class="eb" data-selact="replacePhoto" id="ebPhoto">사진 바꾸기</button>
+        <button type="button" class="eb" data-selact="photoEdit" id="ebEditPhoto">사진 편집</button>
+        <button type="button" class="eb" data-selact="copy">복사</button>
+        <button type="button" class="eb" data-selact="paste">붙여넣기</button>
+        <button type="button" class="eb" data-selact="group">묶기</button>
+        <button type="button" class="eb" data-selact="ungroup">풀기</button>
+        <button type="button" class="eb danger" data-selact="delEl">삭제</button>
+      </div>
+      <span class="eb-hint" id="ebHint">슬라이드에서 요소를 클릭 → 이동·크기·회전 · 더블클릭하면 글자 수정</span>
+    </div>
+
+    <div class="preview-wrap" id="previewWrap">
+      <div class="preview-frame" id="previewFrame"></div>
+      <div class="sel-layer" id="selLayer"></div>
+      <div class="inline-edit" id="inlineEdit" hidden>
+        <textarea id="inlineInput" spellcheck="false" placeholder="내용을 입력하세요"></textarea>
+        <div class="ie-btns">
+          <span class="ie-hint">Enter 적용 · Shift+Enter 줄바꿈</span>
+          <button type="button" id="ieCancel">취소</button>
+          <button type="button" class="primary" id="ieOk">적용</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="editor" id="editor"></div>
+
+    <p class="footnote">
+      기본 글꼴은 <b>Pretendard</b>입니다. 포인트 GIF는 PowerPoint <b>슬라이드쇼</b>에서 움직이고, 편집 화면에서는 첫 장면으로 보입니다.
+    </p>
+  </section>
+</main>
+
+<div class="showmode" id="showMode" hidden>
+  <div class="show-stage" id="showStage"></div>
+  <div class="show-hud">
+    <button class="show-nav" id="showPrev" aria-label="이전 슬라이드">←</button>
+    <span id="showPage">1 / 1</span>
+    <button class="show-nav" id="showNext" aria-label="다음 슬라이드">→</button>
+    <button class="btn ghost small" id="btnShowClose">종료</button>
+    <span class="show-hint">← → · 휠 · 스와이프 · Esc</span>
+  </div>
+</div>
+
+<div class="mobilebar">
+  <button class="btn ghost" id="btnPdf2">PDF</button>
+  <button class="btn primary" id="btnDownload2">PPTX 다운로드</button>
+</div>
+
+<div class="modal photo-modal" id="photoModal" hidden>
+  <div class="modal-card photo-card">
+    <h3>사진 편집 <span class="hint">자르기 · 밝기/채도/선명도 · 부분 블러</span></h3>
+    <div class="photo-stage"><canvas id="photoCanvas"></canvas><div id="cropRect" class="crop-rect"></div></div>
+    <div class="photo-tools">
+      <label>밝기 <input type="range" id="phBright" min="-50" max="50" value="0"></label>
+      <label>채도 <input type="range" id="phSat" min="-50" max="50" value="0"></label>
+      <label>선명도 <input type="range" id="phSharp" min="0" max="100" value="0"></label>
+      <label class="phblur"><input type="checkbox" id="phBlurOn"> 부분 가리기</label>
+      <select id="phBlurMode"><option value="blur">부드러운 블러</option><option value="mosaic">픽셀 모자이크</option></select>
+      <label>픽셀 <input type="range" id="phPixel" min="6" max="36" step="2" value="16"></label>
+      <label>붓 <input type="range" id="phBrush" min="8" max="80" value="30"></label>
+    </div>
+    <p class="hint">사진 위를 드래그하면 자를 영역이 잡히고, [부분 가리기]를 켜면 드래그한 곳만 블러/모자이크로 구워집니다.</p>
+    <div class="photo-actions">
+      <button type="button" class="mini" id="phUndo">↶ 되돌리기</button>
+      <button type="button" class="mini" id="phRedo">↷ 다시</button>
+      <button type="button" class="mini" id="phReset">원본 복원</button>
+      <button type="button" class="btn ghost" id="phCancel">취소</button>
+      <button type="button" class="btn primary" id="phApply">적용</button>
+    </div>
+  </div>
+</div>
+
+<div class="ctxmenu" id="ctxMenu" hidden>
+  <button type="button" data-ctx="copy">복사 <kbd>Ctrl+C</kbd></button>
+  <button type="button" data-ctx="paste">붙여넣기 <kbd>Ctrl+V</kbd></button>
+  <button type="button" data-ctx="group">개체 묶음</button>
+  <button type="button" data-ctx="ungroup">그룹 해제</button>
+  <button type="button" data-ctx="delete" class="danger">삭제 <kbd>Del</kbd></button>
+</div>
+
+<div class="modal tpl-modal" id="tplModal" hidden>
+  <div class="modal-card tpl-card">
+    <h3 id="tplTitle">슬라이드 추가 <span class="hint" id="tplSub">고른 폼이 지금 슬라이드 바로 뒤에 들어갑니다</span></h3>
+    <div class="tplgrid" id="tplGrid"></div>
+    <div class="tplfoot">
+      <button type="button" class="btn ghost" id="btnTplClose">닫기</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="photoReplace" accept="image/*" hidden>
+
+<div class="modal" id="guideModal" hidden>
+  <div class="modal-card">
+    <h3>사용법</h3>
+    <ol>
+      <li>발표 내용을 붙여넣고 <b>슬라이드 만들기</b>를 누릅니다. 마크다운 기호가 없어도 빈 줄로 문단을 나누면 알아서 배치합니다.</li>
+      <li>슬라이드별로 제목·본문·레이아웃·사진을 고칩니다. 사진은 아이폰 사진첩에서 바로 올릴 수 있습니다.</li>
+      <li><b>글자 크기</b>는 85~125% 사이에서 조절하고, <b>전환 효과</b>는 페이드·밀기·줌·닦기 중에 고릅니다. 둘 다 PPTX에 그대로 반영됩니다.</li>
+      <li><b>포인트 GIF</b>를 켜면 배너는 빛이 스치고, 도넛은 채워지고, 타임라인은 빛점이 흐릅니다.</li>
+      <li>슬라이드에서 <b>요소를 클릭</b>하면 이동·크기·회전할 수 있고, <b>더블클릭</b>하면 그 자리에서 글자를 고칩니다. Shift+클릭으로 여러 개를 골라 <b>묶어 가운데·좌우 간격 균등·윗줄 맞추기</b>가 됩니다.</li>
+      <li><b>＋ 슬라이드 추가</b>를 누르면 표지·사진비교·도넛·타임라인·연한 사진카드·순차이동·표·감사합니다 중에서 골라 바로 넣습니다. 사진 폼은 기본 사진이 들어 있고, 사진을 눌러 <b>사진 바꾸기</b>로 내 사진을 씁니다.</li>
+      <li><b>PPTX 다운로드</b>를 누르면 PowerPoint에서 글자·표·도형·사진·영상까지 모두 개별로 고칠 수 있는 파일이 저장됩니다.</li>
+    </ol>
+    <p class="hint">Tip: 표는 <code>| 구분 | 내용 |</code> 형태로, 결론 배너는 <code>&gt; 문장</code>으로 쓰면 자동으로 잡힙니다.</p>
+    <button class="btn primary" id="btnGuideClose">알겠어요</button>
+  </div>
+</div>
+
+<script src="vendor/pptxgen.bundle.js"></script>
+<script src="vendor/html2canvas.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/gifenc.global.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/parser.js"></script>
+<script src="js/gif.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/web.js"></script>
+<script src="js/pptx.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
