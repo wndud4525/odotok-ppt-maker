@@ -534,7 +534,7 @@ window.PPTM = window.PPTM || {};
       els.push(F(text(M, 6.62, CW, 0.26, [P(s.source, { size: 9.5, color: ct.muted })], { valign: 'middle' }), 'source'));
     }
     if (s.motion && s.motion.on) {
-      els.push(motionEl(SW - 1.5, 1.2, 0.6, 0.6, ctx, t.coverBg, motionStyle(ctx, 'sparkle')));
+      els.push(motionEl(RIGHT - 0.72, 4.98, 0.62, 0.62, ctx, coverTone(t, ctx.deck).bg, motionStyle(ctx, 'sparkle')));
     }
   };
 
@@ -1278,15 +1278,21 @@ window.PPTM = window.PPTM || {};
       if (!strong) {
         var mst = (slide.motion.style && slide.motion.style !== 'auto') ? slide.motion.style : 'sparkle';
         var sz = 0.80, spot = null;
+        var isCover = (slide.kind === 'cover' || slide.kind === 'thanks');
+        var bgBase = isCover ? coverTone(theme, deck).bg : theme.bg;
         var tEl = null;
         els.forEach(function (e3) { if (e3.t === 'text' && e3.field === 'title' && !e3.hidden) tEl = e3; });
-        if (tEl) {
+        if (isCover) {
+          /* 표지·엔딩은 장식이 없는 왼쪽 위 빈 배경에 작게 */
+          sz = 0.55;
+          spot = { x: SW - 5.9, y: 0.92, bg: bgBase };
+        } else if (tEl) {
           var tw2 = Math.min(tEl.w, textWidthIn(tEl.paras));
           var sx = tEl.x + tw2 + 0.26;
-          if (sx + sz <= RIGHT - 0.04) spot = { x: sx, y: tEl.y + tEl.h / 2 - sz / 2, bg: theme.bg };
+          if (sx + sz <= RIGHT - 0.04) spot = { x: sx, y: tEl.y + tEl.h / 2 - sz / 2, bg: bgBase };
         }
         if (!spot) spot = { x: RIGHT - 2.62, y: FOOTER_Y + 0.02, bg: theme.footer };
-        els.push(motionEl(spot.x, spot.y, sz, sz, ctx, spot.bg, mst));
+        els.push(motionEl(spot.x, spot.y, spot.w || sz, spot.h || sz, ctx, spot.bg, mst));
       }
     }
     /* 자유 요소 — 레이아웃 위에 얹힌다 */
